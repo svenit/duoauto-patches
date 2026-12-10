@@ -162,6 +162,8 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
             sizePercent = size(context);
             client = new WazeModClient(context, this);
             client.connect();
+            // Show the sign right away, "--" until a source reads a limit
+            main.post(reposition);
         }
 
         @Override public void onData(WazeData data) {
@@ -175,7 +177,7 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
                 boolean speedChanged = nextLimit != limit || nextSpeed != speed || nextOverspeed != overspeed;
                 boolean alertsChanged = !alerts.equals(nextAlerts);
                 if (!speedChanged && !alertsChanged) return;
-                boolean layoutChanged = (limit >= 10) != (nextLimit >= 10) || alerts.size() != nextAlerts.size();
+                boolean layoutChanged = alerts.size() != nextAlerts.size();
                 limit = nextLimit;
                 speed = nextSpeed;
                 overspeed = nextOverspeed;
@@ -192,11 +194,6 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
 
         private void layout() {
             main.removeCallbacks(reposition);
-            if (limit < 10 && alerts.isEmpty()) {
-                hideSpeedometer();
-                alertsOverlay.hide();
-                return;
-            }
             float density = decor.getResources().getDisplayMetrics().density;
             WindowInsets insets = decor.getRootWindowInsets();
             Rect viewport = new Rect(0, 0, decor.getWidth(), decor.getHeight());
@@ -217,10 +214,6 @@ public final class PhoneSpeedLimit implements Application.ActivityLifecycleCallb
         }
 
         private Rect layoutSpeedometer(Rect viewport, int margin, float density, boolean right, boolean bottom) {
-            if (limit < 10) {
-                hideSpeedometer();
-                return null;
-            }
             int diameter = Math.round(54 * density * sizePercent / 100f);
             int width = (int) Math.ceil(WazeSpeedometer.width(style, diameter));
             int height = (int) Math.ceil(WazeSpeedometer.height(style, diameter));
