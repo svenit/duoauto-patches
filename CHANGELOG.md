@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/svenit/duoauto-patches/compare/v1.2.0...v1.2.1) (2026-12-10)
+
+### 🐛 Bug Fixes
+
+* **maps:** crash when the alert source refuses access ([c433d3b](https://github.com/svenit/duoauto-patches/commit/c433d3b62287ea37fd007aa3647524d4c3e6cad3))
+
 ## [1.2.0](https://github.com/svenit/duoauto-patches/compare/v1.1.0...v1.2.0) (2026-12-10)
 
 ### ✨ New Features
