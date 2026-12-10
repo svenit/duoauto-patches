@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/svenit/duoauto-patches/compare/v1.0.0...v1.1.0) (2026-12-10)
+
+### ✨ New Features
+
+* **maps:** stock icon by default, km distances and speed limit in Android Auto guidance ([617e592](https://github.com/svenit/duoauto-patches/commit/617e592217732df8489ee71b5202d4031137ef88))
+
 ## 1.0.0 (2026-12-10)
 
 ### ✨ New Features
