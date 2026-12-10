@@ -323,6 +323,17 @@ public final class CustomizationActivity extends Activity {
                 Uri.fromParts("package", getPackageName(), null))));
         body.addView(locationRow);
         buildWazeSourceRows(body);
+        String[] hudLabels = org.ungoogled.car.HudSpeedLimit.LABELS;
+        LinearLayout hudRow = rowBase("Directions format",
+                hudLabels[org.ungoogled.car.HudSpeedLimit.style(this)]);
+        TextView hudSub = (TextView) ((LinearLayout) hudRow.getChildAt(0)).getChildAt(1);
+        hudRow.setOnClickListener(v -> choose("Directions format", hudLabels,
+                org.ungoogled.car.HudSpeedLimit.style(this), which -> {
+                    // read for every navigation update, so no restart
+                    org.ungoogled.car.HudSpeedLimit.setStyle(this, which);
+                    hudSub.setText(Vi.t(hudLabels[which]));
+                }));
+        body.addView(hudRow);
 
         // xADAS (Pro): the distance to the vehicle ahead. xADAS asks the user itself once Maps connects.
         LinearLayout xadasRow = rowBase("Request xADAS permission", XADAS_DESC);
