@@ -32,6 +32,8 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
     private boolean stoppedByHost;
     private boolean readError;
     private Trip lastTrip;
+    /** The speed limit (km/h) the alert source reads, put before each instruction; 0: none. */
+    private volatile int speedLimit;
 
     MapsCarNavigation(CarContext context, Runnable stopNavigation) {
         manager = context.getCarService(NavigationManager.class);
@@ -59,6 +61,11 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
         stopNavigation.run();
     }
 
+    /** From the alert source (Waze Mod, WYN, VIETMAP): the limit shown before the instruction. */
+    void speedLimit(int kmh) {
+        speedLimit = kmh >= 10 && kmh <= 160 ? kmh : 0;
+    }
+
     /** Called by Maps' navigation state publisher. A null route means guidance ended. */
     public static void publish(Object route) {
         MapsCarNavigation target = connected;
@@ -74,7 +81,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
         try {
             GuidanceFields reader = fields;
             if (reader == null) fields = reader = new GuidanceFields(route.getClass());
-            return reader.trip(route);
+            return reader.trip(route, speedLimit);
         } catch (ReflectiveOperationException | RuntimeException e) {
             if (!readError) {
                 readError = true;
@@ -118,10 +125,16 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
     }
 
     private static TravelEstimate estimate(int meters, long seconds, long now) {
-        return new TravelEstimate.Builder(Distance.create(meters, Distance.UNIT_METERS),
+        return new TravelEstimate.Builder(distance(meters),
                 DateTimeWithZone.create(now + seconds * 1000L, TimeZone.getDefault()))
                 .setRemainingTimeSeconds(seconds)
                 .build();
+    }
+
+    /** Metres under 1 km, then kilometres with one decimal (1200 m: 1.2 km), as Maps shows them. */
+    private static Distance distance(int meters) {
+        if (meters < 1000) return Distance.create(meters, Distance.UNIT_METERS);
+        return Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS_P1);
     }
 
     private static int maneuver(String type, String side, String turn) {
@@ -201,7 +214,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
             seconds = method(duration.getReturnType(), "getSeconds");
         }
 
-        Trip trip(Object guidedRoute) throws ReflectiveOperationException {
+        Trip trip(Object guidedRoute, int limit) throws ReflectiveOperationException {
             Object progressState = progress.invoke(guidedRoute);
             Trip.Builder trip = new Trip.Builder();
             if (progressState == null || rerouting.getBoolean(guidedRoute)) return trip.setLoading(true).build();
@@ -229,7 +242,10 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
             int turn = maneuver(enumName(maneuverType.get(next)), enumName(turnSide.get(next)), enumName(turnShape.get(next)));
             Step.Builder instruction = new Step.Builder().setManeuver(new Maneuver.Builder(turn).build());
             Object text = cue.get(next);
-            if (text != null) instruction.setCue(text.toString());
+            String said = text == null ? "" : text.toString();
+            // "50 • Turn left": the limit the alert source reads, before Maps' instruction
+            if (limit > 0) said = said.isEmpty() ? String.valueOf(limit) : limit + " \u2022 " + said;
+            if (!said.isEmpty()) instruction.setCue(said);
             return trip.addStep(instruction.build(), estimate(distance, eta, now)).build();
         }
 
