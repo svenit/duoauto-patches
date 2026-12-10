@@ -123,6 +123,10 @@ public final class Vi {
         p("Turns dark grey backgrounds on the car display black", "Đổi nền xám tối trên màn hình xe thành đen");
         p("Waze Mod source", "Nguồn Waze Mod");
         p("Alert source", "Nguồn cảnh báo");
+        p("Directions format", "Định dạng chỉ dẫn đường");
+        p("Text: [40] Turn left", "Chữ: [40] Rẽ trái");
+        p("Picture: speed sign beside the arrow", "Hình: biển tốc độ cạnh mũi tên");
+        p("Speed sign inside the text", "Biển tốc độ chèn trong chữ");
         p("Manage alert access", "Quản lý quyền chia sẻ cảnh báo");
         p("VIETMAP LIVE widget", "Widget VIETMAP LIVE");
         p("VIETMAP LIVE 3.4.3 with its stock widget is required", "Cần VIETMAP LIVE 3.4.3 có widget gốc");

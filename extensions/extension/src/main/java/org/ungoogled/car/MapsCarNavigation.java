@@ -4,6 +4,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import android.content.Context;
+
 import androidx.car.app.CarContext;
 import androidx.car.app.model.DateTimeWithZone;
 import androidx.car.app.model.Distance;
@@ -27,6 +29,8 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final NavigationManager manager;
     private final Runnable stopNavigation;
+    private final Context context;
+    private final HudSpeedLimit hud = new HudSpeedLimit();
     private volatile GuidanceFields fields;
     private boolean started;
     private boolean stoppedByHost;
@@ -37,6 +41,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
 
     MapsCarNavigation(CarContext context, Runnable stopNavigation) {
         manager = context.getCarService(NavigationManager.class);
+        this.context = context.getApplicationContext();
         this.stopNavigation = stopNavigation;
     }
 
@@ -81,7 +86,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
         try {
             GuidanceFields reader = fields;
             if (reader == null) fields = reader = new GuidanceFields(route.getClass());
-            return reader.trip(route, speedLimit);
+            return reader.trip(route, speedLimit, HudSpeedLimit.style(context), hud);
         } catch (ReflectiveOperationException | RuntimeException e) {
             if (!readError) {
                 readError = true;
@@ -214,7 +219,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
             seconds = method(duration.getReturnType(), "getSeconds");
         }
 
-        Trip trip(Object guidedRoute, int limit) throws ReflectiveOperationException {
+        Trip trip(Object guidedRoute, int limit, int hudStyle, HudSpeedLimit hud) throws ReflectiveOperationException {
             Object progressState = progress.invoke(guidedRoute);
             Trip.Builder trip = new Trip.Builder();
             if (progressState == null || rerouting.getBoolean(guidedRoute)) return trip.setLoading(true).build();
@@ -240,12 +245,22 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
             int eta = stepSeconds.getInt(progressState);
             if (next == null || distance < 0 || eta < 0) return trip.setLoading(true).build();
             int turn = maneuver(enumName(maneuverType.get(next)), enumName(turnSide.get(next)), enumName(turnShape.get(next)));
-            Step.Builder instruction = new Step.Builder().setManeuver(new Maneuver.Builder(turn).build());
+            Maneuver.Builder maneuver = new Maneuver.Builder(turn);
+            androidx.car.app.model.CarIcon picture = hud.maneuverIcon(hudStyle, limit, turn);
+            if (picture != null) maneuver.setIcon(picture);
+            Step.Builder instruction = new Step.Builder().setManeuver(maneuver.build());
             Object text = cue.get(next);
             String said = text == null ? "" : text.toString();
-            // "50 • Turn left": the limit the alert source reads, before Maps' instruction
-            if (limit > 0) said = said.isEmpty() ? String.valueOf(limit) : limit + " \u2022 " + said;
-            if (!said.isEmpty()) instruction.setCue(said);
+            // the limit the alert source reads, before Maps' instruction, as the HUD setting says
+            CharSequence shown = hud.cue(hudStyle, limit, said);
+            if (shown.length() > 0) {
+                try {
+                    instruction.setCue(shown);
+                } catch (IllegalArgumentException e) {
+                    // a host library that refuses the sign inside the text: the text form instead
+                    instruction.setCue(hud.cue(HudSpeedLimit.TEXT, limit, said));
+                }
+            }
             return trip.addStep(instruction.build(), estimate(distance, eta, now)).build();
         }
 
