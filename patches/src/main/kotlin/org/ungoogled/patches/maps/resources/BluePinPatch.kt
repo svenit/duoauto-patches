@@ -120,7 +120,7 @@ private val SVG_COLOURS = mapOf("#EA4335" to "#1967D2", "#FBBC04" to "#669DF6", 
 val bluePinPatch = resourcePatch(
     name = "Blue pin",
     description = "Chromium-coloured flat map pin on every in-app product logo and the search bar's leading icon.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_MAPS)
 

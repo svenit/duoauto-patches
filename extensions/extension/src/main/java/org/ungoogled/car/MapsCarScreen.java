@@ -112,6 +112,7 @@ final class MapsCarScreen extends Screen {
             @Override
             public void onData(WazeData data) {
                 overlay.set(data);
+                guidance.speedLimit(data.limit);
                 maps.redraw();
             }
 
