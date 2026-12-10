@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/svenit/duoauto-patches/compare/v1.2.1...v1.3.0) (2026-12-10)
+
+### ✨ New Features
+
+* **maps:** choose how the speed limit shows on the head-up display ([b00cb6b](https://github.com/svenit/duoauto-patches/commit/b00cb6b22b6923ed057569400fcb187eb89ee425))
+
 ## [1.2.1](https://github.com/svenit/duoauto-patches/compare/v1.2.0...v1.2.1) (2026-12-10)
 
 ### 🐛 Bug Fixes
