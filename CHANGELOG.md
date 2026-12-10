@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/svenit/duoauto-patches/compare/v1.1.0...v1.2.0) (2026-12-10)
+
+### ✨ New Features
+
+* **maps:** always show the speed sign on the phone ([98dbf03](https://github.com/svenit/duoauto-patches/commit/98dbf0303f145856eeecece091a00b2c6a711c6a))
+
 ## [1.1.0](https://github.com/svenit/duoauto-patches/compare/v1.0.0...v1.1.0) (2026-12-10)
 
 ### ✨ New Features
