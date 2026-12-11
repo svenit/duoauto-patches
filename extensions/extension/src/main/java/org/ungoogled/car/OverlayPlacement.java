@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 /** Fits an overlay inside its viewport. Each instance is used by a single drawing or layout thread. */
-final class OverlayPlacement {
+public final class OverlayPlacement {
     private Rect previousViewport, previousRequest;
     private List<Rect> previousCards;
     private Rect previousOccupied;
@@ -17,9 +17,9 @@ final class OverlayPlacement {
     private int previousGap;
     private Result previousResult;
 
-    static final class Result {
-        final Rect bounds;
-        final float scale;
+    public static final class Result {
+        public final Rect bounds;
+        public final float scale;
 
         Result(Rect bounds, float scale) {
             this.bounds = bounds;
@@ -27,7 +27,7 @@ final class OverlayPlacement {
         }
     }
 
-    Result fit(Rect viewport, Rect requested, boolean right, float minimum, int gap, List<Rect> cards) {
+    public Result fit(Rect viewport, Rect requested, boolean right, float minimum, int gap, List<Rect> cards) {
         return fit(viewport, requested, right, minimum, gap, cards, null);
     }
 

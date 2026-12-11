@@ -24,6 +24,7 @@ public final class VoiceMute {
     private static android.view.View floating;
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
     private static final Runnable TICK = VoiceMute::refresh;
+    private static final org.ungoogled.car.OverlayPlacement PLACEMENT = new org.ungoogled.car.OverlayPlacement();
 
     /**
      * Maps' main screen in front: outside navigation the tile floats at the left edge of the map, so the voice
@@ -90,33 +91,30 @@ public final class VoiceMute {
         int centre = -1;
         for (int row : rows) if (row + face / 2 <= bottom && row > centre) centre = row;
         if (centre < 0) centre = bottom - face / 2;
-        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) tile.getLayoutParams();
+        // Then as the speed sign does: moved clear of Maps' cards (search, a place sheet, a menu), hidden when
+        // there is no room left for it. The same placement and the same cards as the sign.
         int left = Math.round(16f * d) - pad, top = Math.max(0, centre - side / 2);
-        if (lp.leftMargin != left || lp.topMargin != top) {
-            lp.leftMargin = left;
-            lp.topMargin = top;
-            tile.setLayoutParams(lp);
-        }
-        tile.setVisibility(covered(decor, tile) ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
-    }
-
-    /**
-     * Whether a screen of Maps' is over the map where the tile sits (search, a place sheet, a menu): hidden then,
-     * as the speed sign is, by the same test for the cards Maps draws.
-     */
-    private static boolean covered(android.view.ViewGroup decor, android.view.View tile) {
+        android.graphics.Rect wanted = new android.graphics.Rect(left, top, left + side, top + side);
         android.graphics.Rect self = new android.graphics.Rect();
-        if (tile.isShown() && !tile.getGlobalVisibleRect(self)) self.setEmpty();
-        int[] at = new int[2];
-        decor.getLocationOnScreen(at);
-        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) tile.getLayoutParams();
-        android.graphics.Rect spot = new android.graphics.Rect(lp.leftMargin, lp.topMargin,
-                lp.leftMargin + lp.width, lp.topMargin + lp.height);
+        if (!tile.isShown() || !tile.getGlobalVisibleRect(self)) self.setEmpty();
+        java.util.List<android.graphics.Rect> cards = new java.util.ArrayList<>();
         for (android.graphics.Rect card : org.ungoogled.car.MapsViews.cards(decor)) {
             if (card.equals(self)) continue;   // the tile itself
-            if (android.graphics.Rect.intersects(card, spot)) return true;
+            cards.add(card);
         }
-        return false;
+        org.ungoogled.car.OverlayPlacement.Result fit = PLACEMENT.fit(new android.graphics.Rect(0, 0, w, h), wanted,
+                false, 1f, Math.round(6f * d), cards);
+        if (fit == null) {
+            tile.setVisibility(android.view.View.INVISIBLE);
+            return;
+        }
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) tile.getLayoutParams();
+        if (lp.leftMargin != fit.bounds.left || lp.topMargin != fit.bounds.top) {
+            lp.leftMargin = fit.bounds.left;
+            lp.topMargin = fit.bounds.top;
+            tile.setLayoutParams(lp);
+        }
+        tile.setVisibility(android.view.View.VISIBLE);
     }
 
     /** Collects the top of what is at the bottom left, and the centres of the round buttons down the right. */
