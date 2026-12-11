@@ -52,7 +52,7 @@ public final class CustomizationActivity extends Activity {
      */
     static final String EXTRA_PAGE = "org.ungoogled.ui.page";
     static final String PAGE_POWER = "power", PAGE_WAZE = "waze", PAGE_UI = "ui", PAGE_HIDE = "hide", PAGE_MISC = "misc",
-            PAGE_AUTO = "auto", PAGE_PHONE_SPEED = "phone_speed";
+            PAGE_AUTO = "auto", PAGE_PHONE_SPEED = "phone_speed", PAGE_VOICE = "voice";
 
     private static String title(String page) {
         return Vi.t(englishTitle(page));
@@ -66,6 +66,7 @@ public final class CustomizationActivity extends Activity {
         if (PAGE_MISC.equals(page)) return "Misc Features";
         if (PAGE_AUTO.equals(page)) return "Android Auto";
         if (PAGE_PHONE_SPEED.equals(page)) return "Speed limit on phone";
+        if (PAGE_VOICE.equals(page)) return "Voice alerts";
         return "Customization";
     }
     private boolean dark, black;
@@ -161,6 +162,7 @@ public final class CustomizationActivity extends Activity {
         else if (PAGE_MISC.equals(page)) buildMiscPage(body);
         else if (PAGE_AUTO.equals(page)) buildAutoPage(body);
         else if (PAGE_PHONE_SPEED.equals(page)) buildPhoneSpeedPage(body);
+        else if (PAGE_VOICE.equals(page)) buildVoicePage(body);
         else buildMainPage(body);
 
         ScrollView sv = new ScrollView(this);
@@ -282,15 +284,25 @@ public final class CustomizationActivity extends Activity {
             packages.add(0, "");
             String[] labels = packages.stream().map(CustomizationActivity::alertSourceLabel).toArray(String[]::new);
             choose("Alert source", labels, packages.indexOf(WazeModSource.selected(this)), which -> {
-                WazeModSource.select(this, packages.get(which));
-                sourceSub.setText(Vi.t(labels[which]));
-                refreshAccess();
+                Runnable select = () -> {
+                    WazeModSource.select(this, packages.get(which));
+                    sourceSub.setText(Vi.t(labels[which]));
+                    refreshAccess();
+                    if (voiceRow != null) voiceRow.setVisibility(voiceRowVisibility());
+                };
+                boolean online = WazeModSource.DUOAUTO.equals(packages.get(which));
+                if (online && !org.ungoogled.car.CarHubAccount.signedIn(this)) askDuoAutoEmail(select);
+                else select.run();
             });
         });
         body.addView(sourceRow);
 
         LinearLayout wazeRow = rowBase("Manage alert access", WAZE_DESC);
         wazeRow.setOnClickListener(v -> {
+            if (WazeModSource.DUOAUTO.equals(WazeModSource.selected(this))) {
+                manageDuoAutoAccount();
+                return;
+            }
             Intent request = org.ungoogled.car.WazeModAccessActivity.request(this);
             if (request == null) {
                 String source = WazeModSource.selected(this);
@@ -307,11 +319,73 @@ public final class CustomizationActivity extends Activity {
         });
         body.addView(wazeRow);
         wazeSub = (TextView) ((LinearLayout) wazeRow.getChildAt(0)).getChildAt(1);
+
+        voiceRow = rowBase(title(PAGE_VOICE), "Read speed limits and signs ahead aloud");
+        voiceRow.setOnClickListener(v -> startActivity(Screens.intent(this, CustomizationActivity.class)
+                .putExtra(EXTRA_PAGE, PAGE_VOICE)));
+        voiceRow.setVisibility(voiceRowVisibility());
+        body.addView(voiceRow);
+    }
+
+    private LinearLayout voiceRow;
+
+    /** Only Carhub has the recordings to read signs out. */
+    private int voiceRowVisibility() {
+        return WazeModSource.DUOAUTO.equals(WazeModSource.selected(this)) ? View.VISIBLE : View.GONE;
+    }
+
+    /** Carhub's voice: on or off, which signs, and the margin of the over-the-limit warning. */
+    private void buildVoicePage(LinearLayout body) {
+        Switch enabled = new Switch(this);
+        enabled.setChecked(org.ungoogled.car.CarHubVoiceSettings.enabled(this));
+        body.addView(toggleRow("Read alerts aloud", "Played like navigation directions, silent when they are muted", enabled));
+
+        String[] labels = org.ungoogled.car.CarHubVoiceSettings.LABELS;
+        LinearLayout kinds = rowBase("Signs to read", voiceKindsSummary());
+        TextView kindsSub = (TextView) ((LinearLayout) kinds.getChildAt(0)).getChildAt(1);
+        String[] shown = new String[labels.length];
+        for (int i = 0; i < labels.length; i++) shown[i] = Vi.t(labels[i]);
+        kinds.setOnClickListener(v -> chooseMany("Signs to read", shown,
+                org.ungoogled.car.CarHubVoiceSettings.mask(this), mask -> {
+                    org.ungoogled.car.CarHubVoiceSettings.setMask(this, mask);
+                    kindsSub.setText(voiceKindsSummary());
+                }));
+        body.addView(kinds);
+
+        String[] offsets = new String[11];
+        for (int i = 0; i < offsets.length; i++) offsets[i] = (i - 5 > 0 ? "+" : "") + (i - 5) + " km/h";
+        LinearLayout offsetRow = rowBase("Speed margin for the over-the-limit warning",
+                offsets[org.ungoogled.car.CarHubVoiceSettings.offset(this) + 5]);
+        TextView offsetSub = (TextView) ((LinearLayout) offsetRow.getChildAt(0)).getChildAt(1);
+        offsetRow.setOnClickListener(v -> choose("Added to your speed to make up for GPS error", offsets,
+                org.ungoogled.car.CarHubVoiceSettings.offset(this) + 5, which -> {
+                    org.ungoogled.car.CarHubVoiceSettings.setOffset(this, which - 5);
+                    offsetSub.setText(offsets[which]);
+                }));
+        body.addView(offsetRow);
+
+        kinds.setVisibility(enabled.isChecked() ? View.VISIBLE : View.GONE);
+        offsetRow.setVisibility(enabled.isChecked() ? View.VISIBLE : View.GONE);
+        enabled.setOnCheckedChangeListener((button, checked) -> {
+            org.ungoogled.car.CarHubVoiceSettings.setEnabled(this, checked);
+            kinds.setVisibility(checked ? View.VISIBLE : View.GONE);
+            offsetRow.setVisibility(checked ? View.VISIBLE : View.GONE);
+        });
+    }
+
+    private String voiceKindsSummary() {
+        int mask = org.ungoogled.car.CarHubVoiceSettings.mask(this);
+        int total = org.ungoogled.car.CarHubVoiceSettings.KEYS.length;
+        int on = Integer.bitCount(mask);
+        if (on == total) return Vi.t("All");
+        if (on == 0) return Vi.t("None");
+        return on + " / " + total;
     }
 
     private static String alertSourceLabel(String pkg) {
         if (pkg.isEmpty()) return "Automatic";
         if (WazeModSource.isWyn(pkg)) return "WYN";
+        if (WazeModSource.DUOAUTO.equals(pkg)) return "Carhub";
         return WazeModSource.VIETMAP.equals(pkg) ? "VIETMAP LIVE widget" : pkg;
     }
 
@@ -323,15 +397,15 @@ public final class CustomizationActivity extends Activity {
                 Uri.fromParts("package", getPackageName(), null))));
         body.addView(locationRow);
         buildWazeSourceRows(body);
-        String[] hudLabels = org.ungoogled.car.HudSpeedLimit.LABELS;
+        String[] formatLabels = org.ungoogled.car.DirectionsFormat.LABELS;
         LinearLayout hudRow = rowBase("Directions format",
-                hudLabels[org.ungoogled.car.HudSpeedLimit.style(this)]);
+                formatLabels[org.ungoogled.car.DirectionsFormat.style(this)]);
         TextView hudSub = (TextView) ((LinearLayout) hudRow.getChildAt(0)).getChildAt(1);
-        hudRow.setOnClickListener(v -> choose("Directions format", hudLabels,
-                org.ungoogled.car.HudSpeedLimit.style(this), which -> {
+        hudRow.setOnClickListener(v -> choose("Directions format", formatLabels,
+                org.ungoogled.car.DirectionsFormat.style(this), which -> {
                     // read for every navigation update, so no restart
-                    org.ungoogled.car.HudSpeedLimit.setStyle(this, which);
-                    hudSub.setText(Vi.t(hudLabels[which]));
+                    org.ungoogled.car.DirectionsFormat.setStyle(this, which);
+                    hudSub.setText(Vi.t(formatLabels[which]));
                 }));
         body.addView(hudRow);
 
@@ -474,7 +548,8 @@ public final class CustomizationActivity extends Activity {
     private void refreshAccess() {
         if (wazeSub == null) return;
         String source = WazeModSource.selected(this);
-        String description = WazeModSource.isWyn(source) ? "Lets Maps read speed, speed limit and alerts from WYN"
+        String description = WazeModSource.DUOAUTO.equals(source) ? duoAutoDescription()
+                : WazeModSource.isWyn(source) ? "Lets Maps read speed, speed limit and alerts from WYN"
                 : WazeModSource.VIETMAP.equals(source) ? "Lets Maps read the VIETMAP LIVE 3.4.3 widget"
                 : WAZE_DESC;
         int generation = ++accessCheckGeneration;
@@ -490,6 +565,66 @@ public final class CustomizationActivity extends Activity {
                         org.ungoogled.car.AccessCheck.xadasInstalled(this));
             });
         }
+    }
+
+    private String duoAutoDescription() {
+        String email = org.ungoogled.car.CarHubAccount.email(this);
+        return email == null ? "Speed limit and signs from the DuoAuto server. Needs an email an admin allowed"
+                : Vi.t("Signed in as") + " " + email;
+    }
+
+    /** Asks for the email an admin allowed, signs in, then runs [then]. */
+    private void askDuoAutoEmail(Runnable then) {
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        field.setHint("email@example.com");
+        String saved = org.ungoogled.car.CarHubAccount.email(this);
+        if (saved != null) field.setText(saved);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(field);
+        AlertDialog dialog = new AlertDialog.Builder(this, dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle(Vi.t("Sign in to Carhub"))
+                .setMessage(Vi.t("Enter the email an admin gave access to"))
+                .setView(box)
+                .setPositiveButton(Vi.t("Sign in"), null)
+                .setNegativeButton(Vi.t("Cancel"), null)
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b -> {
+            String email = field.getText().toString().trim();
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                field.setError(Vi.t("Enter a valid email"));
+                return;
+            }
+            b.setEnabled(false);
+            org.ungoogled.car.CarHubAccount.signIn(this, email, error -> runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                b.setEnabled(true);
+                if (error != null) {
+                    field.setError(Vi.t(org.ungoogled.car.CarHubAccount.describe(error)));
+                    return;
+                }
+                dialog.dismiss();
+                Toast.makeText(this, Vi.t("Signed in"), Toast.LENGTH_SHORT).show();
+                then.run();
+            }));
+        });
+    }
+
+    private void manageDuoAutoAccount() {
+        if (!org.ungoogled.car.CarHubAccount.signedIn(this)) {
+            askDuoAutoEmail(this::refreshAccess);
+            return;
+        }
+        new AlertDialog.Builder(this, dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle(Vi.t("Carhub"))
+                .setMessage(duoAutoDescription())
+                .setPositiveButton(Vi.t("Sign out"), (d, w) -> {
+                    org.ungoogled.car.CarHubAccount.signOut(this);
+                    refreshAccess();
+                })
+                .setNegativeButton(Vi.t("Cancel"), null)
+                .show();
     }
 
     /** [found] is what Maps sees of the app ("package version"), shown so a "not installed" can be traced. */

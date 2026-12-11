@@ -103,6 +103,10 @@ public final class AccessCheck {
             result.onResult(VietmapWidget.allowed(app) ? ALLOWED : NOT_ALLOWED);
             return;
         }
+        if (WazeModSource.DUOAUTO.equals(host)) {
+            result.onResult(CarHubAccount.signedIn(app) ? ALLOWED : NOT_ALLOWED);
+            return;
+        }
         ask(app, WazeModSource.bind(host), binder -> {
             IWazeModData api = IWazeModData.Stub.asInterface(binder);
             try {

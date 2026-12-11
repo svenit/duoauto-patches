@@ -77,11 +77,10 @@ final class WazeData {
     static WazeData from(Bundle snapshot) {
         int speed = snapshot.containsKey("speed") ? Math.max(0, snapshot.getInt("speed")) : -1;
         int limit = snapshot.getInt("speed_limit", 0);
-        Alert nearest = null;
-        List<Alert> candidates = new ArrayList<>(RAIL_ALERT_LIMIT);
-        Parcelable[] alerts = snapshot.getParcelableArray("alerts");
-        if (alerts != null) {
-            for (Parcelable item : alerts) {
+        List<Alert> alerts = new ArrayList<>();
+        Parcelable[] items = snapshot.getParcelableArray("alerts");
+        if (items != null) {
+            for (Parcelable item : items) {
                 if (!(item instanceof Bundle)) continue;
                 Bundle alert = (Bundle) item;
                 int type = alert.getInt("type", 0);
@@ -89,12 +88,21 @@ final class WazeData {
                 if (type <= 0 || distance < 0) continue;
                 String icon = alert.getString("icon_base64");
                 if (icon != null && (icon.isEmpty() || icon.length() > 16_384)) icon = null;
-                Alert entry = new Alert(type, distance, alert.getInt("value", 0), alert.getInt("jam_severity", 0), icon);
-                if (nearest == null || distance < nearest.distance) nearest = entry;
-                if (distance > LIST_HORIZON_METERS) continue;
-                if (type == 8 && (entry.value < 10 || entry.value > 160 || entry.value == limit)) continue;
-                candidates.add(entry);
+                alerts.add(new Alert(type, distance, alert.getInt("value", 0), alert.getInt("jam_severity", 0), icon));
             }
+        }
+        return of(speed, limit, snapshot.getBoolean("overspeed", false), snapshot.getBoolean("avg_zone", false), alerts);
+    }
+
+    /** [alerts] in any order; the nearest is kept, and the list keeps one of each kind within 2 km. */
+    static WazeData of(int speed, int limit, boolean overspeed, boolean averageZone, List<Alert> alerts) {
+        Alert nearest = null;
+        List<Alert> candidates = new ArrayList<>(RAIL_ALERT_LIMIT);
+        for (Alert entry : alerts) {
+            if (nearest == null || entry.distance < nearest.distance) nearest = entry;
+            if (entry.distance > LIST_HORIZON_METERS) continue;
+            if (entry.type == 8 && (entry.value < 10 || entry.value > 160 || entry.value == limit)) continue;
+            candidates.add(entry);
         }
         candidates.sort(Comparator.comparingInt(entry -> entry.distance));
         List<Alert> upcoming = new ArrayList<>(RAIL_ALERT_LIMIT);
@@ -104,7 +112,6 @@ final class WazeData {
             if (entry.icon != null ? icons.add(entry.icon) : types.add(entry.type)) upcoming.add(entry);
             if (upcoming.size() == RAIL_ALERT_LIMIT) break;
         }
-        return new WazeData(speed, limit, snapshot.getBoolean("overspeed", false),
-                snapshot.getBoolean("avg_zone", false), nearest, Collections.unmodifiableList(upcoming));
+        return new WazeData(speed, limit, overspeed, averageZone, nearest, Collections.unmodifiableList(upcoming));
     }
 }

@@ -25,10 +25,14 @@ final class WazeSpeedometer {
 
     static float width(int style, float diameter) {
         if (style == OverlaySettings.STYLE_SIGNS) return diameter;
+        if (style == OverlaySettings.STYLE_GAUGE) return gaugeSize(diameter) + cornerSign(diameter) * 0.28f;
+        if (style == OverlaySettings.STYLE_BIG_SIGN) return bigSign(diameter);
         return Math.max(diameter, currentOffset(style, diameter) + currentDiameter(style, diameter));
     }
 
     static float height(int style, float diameter) {
+        if (style == OverlaySettings.STYLE_GAUGE) return gaugeSize(diameter) + cornerSign(diameter) * 0.22f;
+        if (style == OverlaySettings.STYLE_BIG_SIGN) return bigSign(diameter) * 1.2f;
         return style == OverlaySettings.STYLE_BADGE ? Math.max(diameter, currentDiameter(style, diameter)) : diameter;
     }
 
@@ -40,9 +44,29 @@ final class WazeSpeedometer {
         return style == OverlaySettings.STYLE_BADGE ? Math.max(30, diameter * 0.60f) : diameter;
     }
 
+    private static float gaugeSize(float diameter) {
+        return diameter * 1.5f;
+    }
+
+    private static float cornerSign(float diameter) {
+        return diameter * 0.62f;
+    }
+
+    private static float bigSign(float diameter) {
+        return diameter * 1.25f;
+    }
+
     void draw(Canvas canvas, float left, float top, float diameter, int style, int limit, int speed, boolean overspeed) {
-        sign.draw(canvas, left, top, diameter, limit);
         boolean over = limit >= 10 && speed > limit || overspeed;
+        if (style == OverlaySettings.STYLE_GAUGE) {
+            drawGauge(canvas, left, top, diameter, speed, limit, over);
+            return;
+        }
+        if (style == OverlaySettings.STYLE_BIG_SIGN) {
+            drawBigSign(canvas, left, top, diameter, speed, limit, over);
+            return;
+        }
+        sign.draw(canvas, left, top, diameter, limit);
         if (style == OverlaySettings.STYLE_BADGE) {
             drawBadge(canvas, left + currentOffset(style, diameter), top, currentDiameter(style, diameter), speed, over);
         } else if (style == OverlaySettings.STYLE_DIAL) {
@@ -102,6 +126,74 @@ final class WazeSpeedometer {
         paint.setTextSize(diameter * 0.12f);
         paint.setColor(over ? 0xFFFF6259 : 0xFFD8DADF);
         centered(canvas, paint, "Km/h", cx, cy + diameter * 0.29f);
+    }
+
+    /** Style 5: a large dark gauge of lit bars up to the speed, the limit sign small at its bottom right. */
+    private void drawGauge(Canvas canvas, float left, float top, float diameter, int speed, int limit, boolean over) {
+        float size = gaugeSize(diameter), radius = size / 2, cx = left + radius, cy = top + radius;
+        paint.setPathEffect(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xEB141A28);
+        canvas.drawCircle(cx, cy, radius, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1, size * 0.012f));
+        paint.setColor(0x5978A0DC);
+        canvas.drawCircle(cx, cy, radius - 1, paint);
+
+        // the bars fill up to 1.25x the limit (160 km/h when there is none)
+        int bars = 24;
+        float max = limit >= 10 ? limit * 1.25f : 160;
+        int lit = Math.round(Math.max(0, Math.min(1, speed / max)) * bars);
+        paint.setStrokeWidth(size * 0.045f);
+        paint.setStrokeCap(Paint.Cap.BUTT);
+        float[] hsv = new float[3];
+        for (int i = 0; i < bars; i++) {
+            double a = Math.toRadians(135 + 270 * (i + 0.5) / bars);
+            if (i >= lit) paint.setColor(0x1FFFFFFF);
+            else if (over) paint.setColor(0xFFFF3B30);
+            else {
+                // blue brightening toward cyan as the speed rises
+                hsv[0] = 205 - i * 1.2f; hsv[1] = 0.82f - i * 0.015f; hsv[2] = 0.96f;
+                paint.setColor(Color.HSVToColor(hsv));
+            }
+            float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+            canvas.drawLine(cx + cos * radius * 0.70f, cy + sin * radius * 0.70f,
+                    cx + cos * radius * 0.86f, cy + sin * radius * 0.86f, paint);
+        }
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeWidth(0);
+        digits(size * 0.27f * (speed >= 100 ? 0.8f : 1f));
+        paint.setColor(over ? 0xFFFF6259 : Color.WHITE);
+        centered(canvas, paint, speed >= 0 ? String.valueOf(speed) : "--", cx, cy - size * 0.04f);
+        paint.setTypeface(Typeface.DEFAULT);
+        paint.setTextSize(size * 0.10f);
+        paint.setColor(over ? 0xFFFF6259 : 0xFFD8DADF);
+        centered(canvas, paint, "km/h", cx, cy + size * 0.17f);
+
+        float small = cornerSign(diameter);
+        sign.draw(canvas, left + size - small * 0.72f, top + size - small * 0.78f, small, limit);
+    }
+
+    /** Style 6: a large limit sign, the speed small in a pill over its bottom edge, red when too fast. */
+    private void drawBigSign(Canvas canvas, float left, float top, float diameter, int speed, int limit, boolean over) {
+        float size = bigSign(diameter);
+        sign.draw(canvas, left, top, size, limit);
+        float w = size * 0.62f, h = size * 0.34f, x = left + (size - w) / 2, y = top + size * 0.86f;
+        RectF pill = new RectF(x, y, x + w, y + h);
+        paint.setPathEffect(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(over ? 0xFFFF3B30 : 0xEB141A28);
+        canvas.drawRoundRect(pill, h / 2, h / 2, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1, size * 0.012f));
+        paint.setColor(over ? Color.WHITE : 0x8078A0DC);
+        canvas.drawRoundRect(pill, h / 2, h / 2, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setStrokeWidth(0);
+        digits(h * 0.62f);
+        paint.setColor(Color.WHITE);
+        centered(canvas, paint, speed >= 0 ? String.valueOf(speed) : "--", pill.centerX(), pill.centerY());
     }
 
     /** The digits' face (JetBrains Mono Bold, as Waze Mod's), at [size]; three digits a little smaller. */

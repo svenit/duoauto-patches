@@ -79,7 +79,7 @@ final class WazeOverlay implements FrameRelay.Overlay {
 
         // The cluster, as AaSpeedo lays it out.
         float clusterWidth = waze ? WazeSpeedometer.width(style, diameter) : 0;
-        float clusterHeight = waze ? diameter : 0;
+        float clusterHeight = waze ? WazeSpeedometer.height(style, diameter) : 0;
         Bitmap average = data.averageZone ? icons.icon("alerts/no_passing_in.png") : null;
         float gap = Math.max(3, 6 * density * scale);
         float signsWidth = waze ? clusterWidth + (average == null ? 0 : gap + diameter) : 0;

@@ -30,7 +30,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
     private final NavigationManager manager;
     private final Runnable stopNavigation;
     private final Context context;
-    private final HudSpeedLimit hud = new HudSpeedLimit();
+    private final DirectionsFormat formats = new DirectionsFormat();
     private volatile GuidanceFields fields;
     private boolean started;
     private boolean stoppedByHost;
@@ -86,7 +86,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
         try {
             GuidanceFields reader = fields;
             if (reader == null) fields = reader = new GuidanceFields(route.getClass());
-            return reader.trip(route, speedLimit, HudSpeedLimit.style(context), hud);
+            return reader.trip(route, speedLimit, DirectionsFormat.style(context), formats);
         } catch (ReflectiveOperationException | RuntimeException e) {
             if (!readError) {
                 readError = true;
@@ -136,10 +136,16 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
                 .build();
     }
 
-    /** Metres under 1 km, then kilometres with one decimal (1200 m: 1.2 km), as Maps shows them. */
+    /**
+     * Rounded as Maps shows it: every metre under 500 m, then steps of 50 m (550 m), then kilometres
+     * with one decimal (1.2 km), and whole kilometres from 10 km (123 km).
+     */
     private static Distance distance(int meters) {
-        if (meters < 1000) return Distance.create(meters, Distance.UNIT_METERS);
-        return Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS_P1);
+        if (meters < 500) return Distance.create(meters, Distance.UNIT_METERS);
+        int rounded = Math.round(meters / 50f) * 50;
+        if (rounded < 1000) return Distance.create(rounded, Distance.UNIT_METERS);
+        if (meters < 9950) return Distance.create(Math.round(meters / 100f) / 10.0, Distance.UNIT_KILOMETERS_P1);
+        return Distance.create(Math.round(meters / 1000f), Distance.UNIT_KILOMETERS);
     }
 
     private static int maneuver(String type, String side, String turn) {
@@ -219,7 +225,7 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
             seconds = method(duration.getReturnType(), "getSeconds");
         }
 
-        Trip trip(Object guidedRoute, int limit, int hudStyle, HudSpeedLimit hud) throws ReflectiveOperationException {
+        Trip trip(Object guidedRoute, int limit, int format, DirectionsFormat formats) throws ReflectiveOperationException {
             Object progressState = progress.invoke(guidedRoute);
             Trip.Builder trip = new Trip.Builder();
             if (progressState == null || rerouting.getBoolean(guidedRoute)) return trip.setLoading(true).build();
@@ -246,19 +252,19 @@ public final class MapsCarNavigation implements NavigationManagerCallback {
             if (next == null || distance < 0 || eta < 0) return trip.setLoading(true).build();
             int turn = maneuver(enumName(maneuverType.get(next)), enumName(turnSide.get(next)), enumName(turnShape.get(next)));
             Maneuver.Builder maneuver = new Maneuver.Builder(turn);
-            androidx.car.app.model.CarIcon picture = hud.maneuverIcon(hudStyle, limit, turn);
+            androidx.car.app.model.CarIcon picture = formats.maneuverIcon(format, limit, turn);
             if (picture != null) maneuver.setIcon(picture);
             Step.Builder instruction = new Step.Builder().setManeuver(maneuver.build());
             Object text = cue.get(next);
             String said = text == null ? "" : text.toString();
-            // the limit the alert source reads, before Maps' instruction, as the HUD setting says
-            CharSequence shown = hud.cue(hudStyle, limit, said);
+            // the limit the alert source reads, before Maps' instruction, as the directions format says
+            CharSequence shown = formats.cue(format, limit, said);
             if (shown.length() > 0) {
                 try {
                     instruction.setCue(shown);
                 } catch (IllegalArgumentException e) {
                     // a host library that refuses the sign inside the text: the text form instead
-                    instruction.setCue(hud.cue(HudSpeedLimit.TEXT, limit, said));
+                    instruction.setCue(formats.cue(DirectionsFormat.TEXT, limit, said));
                 }
             }
             return trip.addStep(instruction.build(), estimate(distance, eta, now)).build();

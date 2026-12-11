@@ -11,6 +11,8 @@ import java.util.List;
 public final class WazeModSource {
     static final String ACTION_BIND = "com.wazemod.api.action.BIND";
     public static final String VIETMAP = "vn.vietmap.live";
+    /** The DuoAuto server, through the sign-in in Customization: not an installed app. */
+    public static final String DUOAUTO = "duoauto.online";
     private static final String WYN = "com.wynauto.wyn";
     static final String[] PACKAGES = {"com.waze", "com.chisadin.wazemod", "com.chisadin.linhtinh"};
     static final String KEY = "package";
@@ -39,12 +41,14 @@ public final class WazeModSource {
         }
         if (VietmapWidget.available(context)) packages.add(VIETMAP);
         if (offersDataApi(context, WYN)) packages.add(WYN);
+        packages.add(DUOAUTO);
         return packages;
     }
 
     static String host(Context context) {
         String selected = selected(context);
         if (VIETMAP.equals(selected)) return VietmapWidget.available(context) ? VIETMAP : null;
+        if (DUOAUTO.equals(selected)) return DUOAUTO;
         if (!selected.isEmpty()) return offersDataApi(context, selected) ? selected : null;
         for (String pkg : PACKAGES) {
             if (offersDataApi(context, pkg)) return pkg;
