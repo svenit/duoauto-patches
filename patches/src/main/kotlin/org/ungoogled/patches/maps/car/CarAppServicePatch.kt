@@ -36,6 +36,9 @@ private const val XADAS_BIND = "com.kaibatech.drivedeck.xadas.action.BIND_LINK"
 /** The overlay's icons in the patches file (from WazeHUD), listed in index.txt. */
 private const val WAZE_ICONS = "/maps/waze"
 
+/** The spoken sign alerts of the Carhub source, listed in index.txt. */
+private const val CARHUB_VOICE = "/maps/carhub/voice"
+
 /**
  * Maps' own projection service. Android Auto binds to it on a connection and starts Maps' car UI through it; the
  * extension does that itself instead (org.ungoogled.car.ProjectionHost), with the Car App Library's Surface.
@@ -173,6 +176,16 @@ private val carAppManifestPatch = resourcePatch(
             val bytes = ExtensionResource::class.java.getResourceAsStream("$WAZE_ICONS/$path")?.use { it.readBytes() }
                 ?: throw PatchException("Waze Mod icon $path is not in the patches file")
             get("assets/ungoogled/waze/$path").apply { parentFile.mkdirs() }.writeBytes(bytes)
+        }
+
+        // The Carhub voice alerts, read the same way (assets/ungoogled/carhub/voice/...).
+        val voices = ExtensionResource::class.java.getResourceAsStream("$CARHUB_VOICE/index.txt")
+            ?.bufferedReader()?.use { it.readLines() }?.filter { it.isNotBlank() }
+            ?: throw PatchException("the Carhub voice alerts are not in the patches file")
+        for (name in voices) {
+            val bytes = ExtensionResource::class.java.getResourceAsStream("$CARHUB_VOICE/$name")?.use { it.readBytes() }
+                ?: throw PatchException("Carhub voice $name is not in the patches file")
+            get("assets/ungoogled/carhub/voice/$name").apply { parentFile.mkdirs() }.writeBytes(bytes)
         }
 
         document("res/xml/automotive_description.xml").use { description ->

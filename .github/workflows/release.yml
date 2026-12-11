@@ -34,6 +34,21 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Add the DuoAuto sign-in key
+        env:
+          DUOAUTO_APP_SECRET: ${{ secrets.DUOAUTO_APP_SECRET }}
+        run: |
+          [ -n "$DUOAUTO_APP_SECRET" ] || { echo "DUOAUTO_APP_SECRET is not set: Carhub sign-in stays off"; exit 0; }
+          file=extensions/extension/src/main/java/org/ungoogled/car/CarHubSecret.java
+          python3 - "$file" <<'PY'
+          import os, sys
+          path = sys.argv[1]
+          secret = os.environ["DUOAUTO_APP_SECRET"].replace("\\", "\\\\").replace('"', '\\"')
+          text = open(path).read().replace('VALUE = "";', 'VALUE = "' + secret + '";', 1)
+          open(path, "w").write(text)
+          PY
+          git update-index --assume-unchanged "$file"
+
       # Semantic release runs its own Gradle build command.
       # Only dev and main branch will generate a release as specified by .releaserc
       - name: Release

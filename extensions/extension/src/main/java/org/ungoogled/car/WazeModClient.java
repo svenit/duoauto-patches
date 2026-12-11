@@ -104,6 +104,12 @@ final class WazeModClient implements ServiceConnection {
                 main.post(() -> VietmapWidget.get(app).subscribe(subscription));
                 return;
             }
+            if (WazeModSource.DUOAUTO.equals(host)) {
+                WidgetUpdates subscription = new WidgetUpdates();
+                widgetUpdates = subscription;
+                CarHubClient.get(app).subscribe(subscription);
+                return;
+            }
             try {
                 bound = app.bindService(WazeModSource.bind(host), this, Context.BIND_AUTO_CREATE);
             } catch (SecurityException e) {
@@ -118,7 +124,8 @@ final class WazeModClient implements ServiceConnection {
         if (widgetUpdates != null) {
             WidgetUpdates subscription = widgetUpdates;
             widgetUpdates = null;
-            main.post(() -> VietmapWidget.get(app).unsubscribe(subscription));
+            if (WazeModSource.DUOAUTO.equals(host)) CarHubClient.get(app).unsubscribe(subscription);
+            else main.post(() -> VietmapWidget.get(app).unsubscribe(subscription));
         }
         if (service != null) {
             try {

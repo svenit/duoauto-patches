@@ -19,11 +19,11 @@ import androidx.core.graphics.drawable.IconCompat;
  * screen, instrument cluster and head-up display). Cars draw these differently, so the style is
  * a setting to try them out.
  */
-public final class HudSpeedLimit {
+public final class DirectionsFormat {
     public static final int OFF = 0, TEXT = 1, PICTURE = 2, INLINE_SIGN = 3;
     public static final String[] LABELS = {
             "Off", "Text: [40] Turn left", "Picture: speed sign beside the arrow", "Speed sign inside the text"};
-    private static final String KEY = "hud_speed_limit";
+    private static final String KEY = "directions_format";
     private static final int SIGN = 128;
 
     private int cachedLimit = -1, cachedTurn = -1;

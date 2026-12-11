@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/svenit/duoauto-patches/compare/v1.3.0...v1.4.0) (2026-12-11)
+
+### ✨ New Features
+
+* **maps:** rename the online source to Carhub, over-speed voice every 10 s ([7445638](https://github.com/svenit/duoauto-patches/commit/7445638485f7393ba6f557e5d12b6a89b42167a4))
+
 ## [1.3.0](https://github.com/svenit/duoauto-patches/compare/v1.2.1...v1.3.0) (2026-12-10)
 
 ### ✨ New Features

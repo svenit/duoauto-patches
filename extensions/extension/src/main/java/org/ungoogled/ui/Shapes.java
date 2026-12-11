@@ -1841,7 +1841,7 @@ public final class Shapes {
 
     static android.view.View navTiles;
     /** What the column was built with, so a change of either switch rebuilds it. */
-    private static boolean navTilesZoom, navTilesPower;
+    private static boolean navTilesZoom, navTilesPower, navTilesMute;
 
     private static int navAttachTries;
     /** Where the tiles last sat. The speed badge we position against is not in
@@ -1923,7 +1923,7 @@ public final class Shapes {
         }
         ClipColumn col = new ClipColumn(ctx);
         col.setOrientation(android.widget.LinearLayout.VERTICAL);
-        boolean zoom = NAV_ZOOM_BUTTONS, power = PowerSaving.navButton();
+        boolean zoom = NAV_ZOOM_BUTTONS, power = PowerSaving.navButton(), mute = VoiceMute.button();
         java.util.List<android.view.View> tiles = new java.util.ArrayList<>();
         // Top to bottom reset / + / -: "+" is the one nearer the top, as on Maps' own controls.
         // Power saving (Open without locking) goes on top of them in portrait, and below them
@@ -1935,6 +1935,7 @@ public final class Shapes {
             tiles.add(tile(ctx, "\u2212", -1f));
         }
         if (power && land) tiles.add(powerTile(ctx));
+        if (mute) tiles.add(VoiceMute.tile(ctx));
         if (tiles.isEmpty()) return;
         for (int i = 0; i < tiles.size(); i++) {
             col.addView(tiles.get(i), i == 0 ? new android.widget.LinearLayout.LayoutParams(side, side) : lmargin(side, gap));
@@ -1991,6 +1992,7 @@ public final class Shapes {
         navTiles = col;
         navTilesZoom = zoom;
         navTilesPower = power;
+        navTilesMute = mute;
         watchCovers(decor);
         navLandscape = land;
         navAttachTries = 0;   // so a LATER attach (rotation -> new decor) waits for the badge too
@@ -2286,7 +2288,8 @@ public final class Shapes {
                 // Power Saving Options: lower frame rate in navigation, auto-switch when idle.
                 PowerSaving.navTick(decor, navUp);
                 boolean power = PowerSaving.navButton();
-                boolean any = NAV_ZOOM_BUTTONS || power;
+                boolean mute = VoiceMute.button();
+                boolean any = NAV_ZOOM_BUTTONS || power || mute;
                 if (!any && navTiles == null) { reschedule(); return; }  // nothing to do
                 boolean guidance = (android.os.SystemClock.uptimeMillis() - navCamAt) < 3000L;
                 if (navUp && any && decor != null) {
@@ -2295,7 +2298,8 @@ public final class Shapes {
                     // a switch adds or removes tiles.
                     if (navTiles != null && ((decor.getWidth() > 0
                             && (decor.getWidth() > decor.getHeight()) != navLandscape)
-                            || navTilesZoom != NAV_ZOOM_BUTTONS || navTilesPower != power)) {
+                            || navTilesZoom != NAV_ZOOM_BUTTONS || navTilesPower != power
+                            || navTilesMute != mute)) {
                         android.view.ViewParent p = navTiles.getParent();
                         if (p instanceof android.view.ViewGroup) ((android.view.ViewGroup) p).removeView(navTiles);
                         navTiles = null;                    // keep navZoom: the override still stands
