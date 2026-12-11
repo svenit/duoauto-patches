@@ -16,7 +16,7 @@ import java.util.List;
  * Looks into Maps' car UI, which runs in this process. Maps' classes are obfuscated, so their fields are found by
  * type, not by name.
  */
-final class MapsViews {
+public final class MapsViews {
     private MapsViews() {
     }
 
@@ -118,7 +118,7 @@ final class MapsViews {
     }
 
     /** The cards on screen. */
-    static List<Rect> cards(View root) {
+    public static List<Rect> cards(View root) {
         if (root == null || root.getWidth() == 0 || root.getHeight() == 0) return Collections.emptyList();
         long rootArea = (long) root.getWidth() * root.getHeight();
         List<Rect> cards = new ArrayList<>();

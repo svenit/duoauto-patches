@@ -232,7 +232,7 @@ final class CarHubClient implements LocationListener {
         activateFastRefreshForHeadingChange();
         advanceUpcoming(location);
         enforceLimitStaleness();
-        if (voice != null) voice.updateSpeed(motion.speedKph(), limitHold.limit());
+        if (voice != null) voice.updateSpeed(speedKph(), limitHold.limit());
         publishState();
         scheduleProbe();
     }
@@ -247,7 +247,7 @@ final class CarHubClient implements LocationListener {
         if (previous == null || lastProbeAt <= 0L) return true;
         if (!CarHubProbePolicy.canDispatch(now - lastProbeAt)) return false;
         if (probeRefreshRequired) return true;
-        float speed = Math.max(0f, motion.speedKph());
+        float speed = Math.max(0f, speedKph());
         if (now - lastProbeAt >= refreshIntervalMs()) return true;
         if (previous.distanceTo(location) >= CarHubProbePolicy.refreshDistanceM(speed)) return true;
         if (nearestUpcomingM > UPCOMING_REFRESH_DISTANCE_M) upcomingRefreshTriggered = false;
@@ -258,7 +258,7 @@ final class CarHubClient implements LocationListener {
     }
 
     private long refreshIntervalMs() {
-        return CarHubProbePolicy.refreshIntervalMs(motion.speedKph(), nearestUpcomingM,
+        return CarHubProbePolicy.refreshIntervalMs(speedKph(), nearestUpcomingM,
                 SystemClock.elapsedRealtime() < fastProbeUntil);
     }
 
@@ -287,7 +287,7 @@ final class CarHubClient implements LocationListener {
         lastProbeAt = requestedAt;
         probeRefreshRequired = false;
         upcomingRefreshTriggered = nearestUpcomingM <= UPCOMING_REFRESH_DISTANCE_M;
-        float speed = motion.speedKph();
+        float speed = speedKph();
         byte[] payload = road.encode(location.getLatitude(), location.getLongitude(), RADIUS_M,
                 heading == null ? -1f : heading, Float.isFinite(speed) && speed >= 0f ? speed : -1f,
                 requestedAt, hasAccuracy(location) ? location.getAccuracy() : 1000f);
@@ -405,7 +405,7 @@ final class CarHubClient implements LocationListener {
             voice.updateIncoming(kept, upcomingContextAt);
             voice.updateCurrentSigns(currentSigns, upcomingContextAt);
             voice.update(limit > 0 ? limitHold.voiceKey() : null, kept, routeChanged, upcomingContextAt);
-            voice.updateSpeed(motion.speedKph(), limit);
+            voice.updateSpeed(speedKph(), limit);
         }
         publishState();
     }
@@ -435,7 +435,7 @@ final class CarHubClient implements LocationListener {
     /** The distance driven towards the signs since [start], moving and roughly along the heading. */
     private float directedTravel(Location start, Location end, Float expectedHeading) {
         float movedM = start.distanceTo(end);
-        if (movedM < 2f || movedM > 100f || motion.speedKph() < CarHubMotion.MIN_DERIVED_SPEED_KPH) return 0f;
+        if (movedM < 2f || movedM > 100f || speedKph() < CarHubMotion.MIN_DERIVED_SPEED_KPH) return 0f;
         float bearing = start.bearingTo(end);
         if (bearing < 0f) bearing += 360f;
         if (expectedHeading != null && CarHubProbePolicy.headingDelta(expectedHeading, bearing) > 60f) return 0f;
@@ -470,7 +470,7 @@ final class CarHubClient implements LocationListener {
         Location previous = upcomingFrom;
         if (previous != null) {
             float movedM = previous.distanceTo(location);
-            if (motion.speedKph() >= CarHubMotion.MIN_DERIVED_SPEED_KPH && movedM >= 2f && movedM <= 100f) {
+            if (speedKph() >= CarHubMotion.MIN_DERIVED_SPEED_KPH && movedM >= 2f && movedM <= 100f) {
                 Float heading = motion.heading();
                 float bearing = previous.bearingTo(location);
                 if (bearing < 0f) bearing += 360f;
@@ -509,7 +509,7 @@ final class CarHubClient implements LocationListener {
         pendingRouteProbes += 1;
         float movedM = pendingRouteLocation == null ? 0f : pendingRouteLocation.distanceTo(at);
         if (!CarHubProbePolicy.isRouteChangeConfirmed(pendingRouteProbes, movedM, Math.max(0L, now - pendingRouteAt),
-                motion.speedKph(), ROUTE_CHANGE_CONFIRM_PROBES, ROUTE_CHANGE_CONFIRM_DISTANCE_M,
+                speedKph(), ROUTE_CHANGE_CONFIRM_PROBES, ROUTE_CHANGE_CONFIRM_DISTANCE_M,
                 ROUTE_CHANGE_CONFIRM_TIME_MS)) {
             return false;
         }
@@ -523,6 +523,12 @@ final class CarHubClient implements LocationListener {
         pendingRouteLocation = null;
         pendingRouteAt = 0L;
         pendingRouteProbes = 0;
+    }
+
+    /** Maps' own speedometer while it shows a speed (in navigation), else the speed worked out from the fixes. */
+    private float speedKph() {
+        int maps = org.ungoogled.ui.SpeedAlerts.mapsSpeedKph();
+        return maps >= 0 ? maps : motion.speedKph();
     }
 
     private void enforceSpeedStaleness() {
@@ -539,7 +545,7 @@ final class CarHubClient implements LocationListener {
                 && now - lastLocationAt <= MAX_LOCATION_AGE_MS;
         if (limitHold.expire(fresh ? location : null, now) && voice != null) {
             voice.update(null, CarHubUpcoming.advanced(upcoming, upcomingTravelledM), false, upcomingContextAt);
-            voice.updateSpeed(motion.speedKph(), -1);
+            voice.updateSpeed(speedKph(), -1);
         }
     }
 
@@ -548,7 +554,7 @@ final class CarHubClient implements LocationListener {
             publish(null);
             return;
         }
-        float speedKph = motion.speedKph();
+        float speedKph = speedKph();
         int speed = speedKph >= 0f ? Math.round(speedKph) : -1;
         int limit = limitHold.limit();
         List<WazeData.Alert> alerts = new ArrayList<>();
