@@ -37,7 +37,7 @@ private const val XADAS_BIND = "com.kaibatech.drivedeck.xadas.action.BIND_LINK"
 private const val WAZE_ICONS = "/maps/waze"
 
 /** The spoken sign alerts of the Carhub source, listed in index.txt. */
-private const val DUOAUTO_VOICE = "/maps/duoauto/voice"
+private const val CARHUB_VOICE = "/maps/carhub/voice"
 
 /**
  * Maps' own projection service. Android Auto binds to it on a connection and starts Maps' car UI through it; the
@@ -178,14 +178,14 @@ private val carAppManifestPatch = resourcePatch(
             get("assets/ungoogled/waze/$path").apply { parentFile.mkdirs() }.writeBytes(bytes)
         }
 
-        // The Carhub voice alerts, read the same way (assets/ungoogled/duoauto/voice/...).
-        val voices = ExtensionResource::class.java.getResourceAsStream("$DUOAUTO_VOICE/index.txt")
+        // The Carhub voice alerts, read the same way (assets/ungoogled/carhub/voice/...).
+        val voices = ExtensionResource::class.java.getResourceAsStream("$CARHUB_VOICE/index.txt")
             ?.bufferedReader()?.use { it.readLines() }?.filter { it.isNotBlank() }
-            ?: throw PatchException("the DuoAuto voice alerts are not in the patches file")
+            ?: throw PatchException("the Carhub voice alerts are not in the patches file")
         for (name in voices) {
-            val bytes = ExtensionResource::class.java.getResourceAsStream("$DUOAUTO_VOICE/$name")?.use { it.readBytes() }
-                ?: throw PatchException("DuoAuto voice $name is not in the patches file")
-            get("assets/ungoogled/duoauto/voice/$name").apply { parentFile.mkdirs() }.writeBytes(bytes)
+            val bytes = ExtensionResource::class.java.getResourceAsStream("$CARHUB_VOICE/$name")?.use { it.readBytes() }
+                ?: throw PatchException("Carhub voice $name is not in the patches file")
+            get("assets/ungoogled/carhub/voice/$name").apply { parentFile.mkdirs() }.writeBytes(bytes)
         }
 
         document("res/xml/automotive_description.xml").use { description ->

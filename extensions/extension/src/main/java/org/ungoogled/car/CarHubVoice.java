@@ -36,7 +36,7 @@ import org.ungoogled.ui.NavMute;
  */
 final class CarHubVoice {
     private static final String TAG = "UA-DUOAUTO";
-    private static final String ASSETS = "ungoogled/duoauto/voice/";
+    private static final String ASSETS = "ungoogled/carhub/voice/";
     private static final int MAX_QUEUE_SIZE = 5;
     private static final long MIN_PLAYBACK_GAP_MS = 1_500L;
     private static final long OVER_SPEED_CONFIRM_MS = 3_000L;
@@ -395,7 +395,7 @@ final class CarHubVoice {
     /** The recording, copied once out of Maps' assets: a compressed asset cannot be played in place. */
     private File recording(String voiceKey) {
         if (!voiceKey.matches("[a-z0-9_]+")) return null;
-        File file = new File(new File(context.getCacheDir(), "duoauto-voice"), voiceKey + ".mp3");
+        File file = new File(new File(context.getCacheDir(), "carhub-voice"), voiceKey + ".mp3");
         if (file.length() > 0) return file;
         File parent = file.getParentFile();
         if (parent != null) parent.mkdirs();
