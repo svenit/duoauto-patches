@@ -43,9 +43,9 @@ public final class CarHubVoiceSettings {
         preferences(context).edit().putBoolean(MUTED, muted).apply();
     }
 
-    /** Whether the quick mute button is shown: the voice is on and Carhub is the alert source. */
+    /** Whether the quick mute button is shown: whenever Carhub is the alert source. */
     public static boolean muteButton(Context context) {
-        return context != null && enabled(context) && WazeModSource.DUOAUTO.equals(WazeModSource.selected(context));
+        return context != null && WazeModSource.DUOAUTO.equals(WazeModSource.selected(context));
     }
 
     /** Bit i: [KEYS][i] is read out. */
