@@ -1,3 +1,9 @@
+## [1.6.1](https://github.com/svenit/duoauto-patches/compare/v1.6.0...v1.6.1) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* **maps:** place the Carhub mute button the way the speed sign is placed ([8ab3faa](https://github.com/svenit/duoauto-patches/commit/8ab3faa75381f80ee19c23784e56a69b489a728a))
+
 ## [1.6.0](https://github.com/svenit/duoauto-patches/compare/v1.5.0...v1.6.0) (2026-12-11)
 
 ### ✨ New Features
