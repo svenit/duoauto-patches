@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-11T04:06:05",
-  "description": "## [1.4.0](https://github.com/svenit/duoauto-patches/compare/v1.3.0...v1.4.0) (2026-12-11)\n\n### ✨ New Features\n\n* **maps:** rename the online source to Carhub, over-speed voice every 10 s ([7445638](https://github.com/svenit/duoauto-patches/commit/7445638485f7393ba6f557e5d12b6a89b42167a4))",
-  "download_url": "https://github.com/svenit/duoauto-patches/releases/download/v1.4.0/patches-1.4.0.mpp",
+  "created_at": "2026-12-11T05:14:01",
+  "description": "## [1.5.0](https://github.com/svenit/duoauto-patches/compare/v1.4.0...v1.5.0) (2026-12-11)\n\n### ✨ New Features\n\n* **maps:** Carhub reads signs whenever Maps is open, clearer mute button ([dfcb393](https://github.com/svenit/duoauto-patches/commit/dfcb39368ad530e4b47a95f2d609bcc8ce752b38))",
+  "download_url": "https://github.com/svenit/duoauto-patches/releases/download/v1.5.0/patches-1.5.0.mpp",
   "signature_download_url": "",
-  "version": "1.4.0"
+  "version": "1.5.0"
 }
