@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/svenit/duoauto-patches/compare/v1.4.0...v1.5.0) (2026-12-11)
+
+### ✨ New Features
+
+* **maps:** Carhub reads signs whenever Maps is open, clearer mute button ([dfcb393](https://github.com/svenit/duoauto-patches/commit/dfcb39368ad530e4b47a95f2d609bcc8ce752b38))
+
 ## [1.4.0](https://github.com/svenit/duoauto-patches/compare/v1.3.0...v1.4.0) (2026-12-11)
 
 ### ✨ New Features
