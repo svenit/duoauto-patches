@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/svenit/duoauto-patches/compare/v1.5.0...v1.6.0) (2026-12-11)
+
+### ✨ New Features
+
+* **maps:** Carhub uses Maps' own speed while it shows one ([e85dc26](https://github.com/svenit/duoauto-patches/commit/e85dc26131bb2c64fc028185dfa2e3e22d395660))
+
 ## [1.5.0](https://github.com/svenit/duoauto-patches/compare/v1.4.0...v1.5.0) (2026-12-11)
 
 ### ✨ New Features
