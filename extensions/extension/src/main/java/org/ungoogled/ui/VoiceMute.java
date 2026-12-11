@@ -51,20 +51,94 @@ public final class VoiceMute {
             boolean show = button() && !navigating;
             android.view.ViewGroup decor = (android.view.ViewGroup) a.getWindow().getDecorView();
             if (!show) removeFloating();
-            else if (floating == null || floating.getParent() != decor) {
-                removeFloating();
-                float d = a.getResources().getDisplayMetrics().density;
-                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
-                        Shapes.tileSide(a), Shapes.tileSide(a));
-                lp.gravity = android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
-                lp.leftMargin = Math.round(16f * d) - Shapes.tilePad(a);
-                floating = tile(a);
-                decor.addView(floating, lp);
+            else {
+                if (floating == null || floating.getParent() != decor) {
+                    removeFloating();
+                    floating = tile(a);
+                    android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                            Shapes.tileSide(a), Shapes.tileSide(a));
+                    lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                    floating.setVisibility(android.view.View.INVISIBLE);   // until placed beside Maps' buttons
+                    decor.addView(floating, lp);
+                }
+                place(decor, floating);
             }
         } catch (Throwable t) {
             removeFloating();
         }
         MAIN.postDelayed(TICK, 500L);
+    }
+
+    /**
+     * Where Maps' own buttons leave room: above whatever sits at the bottom left (the re-center button, the
+     * bottom panel), on the row of the nearest button in the column down the right, 16 dp from the edge like
+     * the speed badge. Worked out again on every tick, so it follows those buttons as they come and go.
+     */
+    private static void place(android.view.ViewGroup decor, android.view.View tile) {
+        int w = decor.getWidth(), h = decor.getHeight();
+        if (w <= 0 || h <= 0) return;
+        Context ctx = decor.getContext();
+        float d = ctx.getResources().getDisplayMetrics().density;
+        int side = Shapes.tileSide(ctx), pad = Shapes.tilePad(ctx), face = side - 2 * pad;
+        int[] origin = new int[2];
+        decor.getLocationOnScreen(origin);
+        int[] limit = {h};
+        java.util.List<Integer> rows = new java.util.ArrayList<>();
+        scan(decor, tile, origin, w, h, face, limit, rows);
+        int gap = Math.round(16f * d);
+        int bottom = limit[0] - gap;
+        int centre = -1;
+        for (int row : rows) if (row + face / 2 <= bottom && row > centre) centre = row;
+        if (centre < 0) centre = bottom - face / 2;
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) tile.getLayoutParams();
+        int left = Math.round(16f * d) - pad, top = Math.max(0, centre - side / 2);
+        if (lp.leftMargin != left || lp.topMargin != top) {
+            lp.leftMargin = left;
+            lp.topMargin = top;
+            tile.setLayoutParams(lp);
+        }
+        tile.setVisibility(covered(decor, tile) ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
+    }
+
+    /**
+     * Whether a screen of Maps' is over the map where the tile sits (search, a place sheet, a menu): hidden then,
+     * as the speed sign is, by the same test for the cards Maps draws.
+     */
+    private static boolean covered(android.view.ViewGroup decor, android.view.View tile) {
+        android.graphics.Rect self = new android.graphics.Rect();
+        if (tile.isShown() && !tile.getGlobalVisibleRect(self)) self.setEmpty();
+        int[] at = new int[2];
+        decor.getLocationOnScreen(at);
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) tile.getLayoutParams();
+        android.graphics.Rect spot = new android.graphics.Rect(lp.leftMargin, lp.topMargin,
+                lp.leftMargin + lp.width, lp.topMargin + lp.height);
+        for (android.graphics.Rect card : org.ungoogled.car.MapsViews.cards(decor)) {
+            if (card.equals(self)) continue;   // the tile itself
+            if (android.graphics.Rect.intersects(card, spot)) return true;
+        }
+        return false;
+    }
+
+    /** Collects the top of what is at the bottom left, and the centres of the round buttons down the right. */
+    private static void scan(android.view.View v, android.view.View self, int[] origin, int w, int h, int face,
+                             int[] limit, java.util.List<Integer> rows) {
+        if (v == self || !v.isShown() || v.getAlpha() < 0.5f) return;
+        int vw = v.getWidth(), vh = v.getHeight();
+        if (vw > 0 && vh > 0 && (v.isClickable() || v.getBackground() != null) && vh < h / 2) {
+            int[] at = new int[2];
+            v.getLocationOnScreen(at);
+            int x = at[0] - origin[0], y = at[1] - origin[1];
+            boolean lower = y + vh / 2 > h / 2;
+            // the re-center button, or the panel across the bottom
+            if (lower && x < w / 3 && (vw <= w * 0.6f || vw >= w * 0.85f) && y < limit[0]) limit[0] = y;
+            // a round button in the column down the right: its row is the grid the tile lines up with
+            if (v.isClickable() && x > w / 2 && x + vw > w * 0.75f && Math.abs(vw - vh) <= vw / 4
+                    && vw >= face * 0.6f && vw <= face * 1.8f) rows.add(y + vh / 2);
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) scan(g.getChildAt(i), self, origin, w, h, face, limit, rows);
+        }
     }
 
     private static void removeFloating() {

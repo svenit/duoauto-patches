@@ -25,8 +25,36 @@ public final class SpeedAlerts {
     /** Rewritten by the patch: whether those units are km/h. */
     static boolean kmh(Object speedometer) { return false; }
 
+    /** Maps' speedometer's last speed in km/h, -1 for "--"; and when it was read. */
+    private static volatile int mapsKph = -1;
+    private static volatile long mapsAt;
+    private static final long MAPS_SPEED_TTL_MS = 3000L;
+
+    /**
+     * The speed Maps' navigation speedometer shows now, in km/h; -1 when it shows none ("--", or not
+     * navigating). It only reports a change, so a steady speed stays good while navigation is live.
+     */
+    public static int mapsSpeedKph() {
+        int kph = mapsKph;
+        if (kph < 0) return -1;
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean live = now - Shapes.navCamAt < 3000L || now - mapsAt < MAPS_SPEED_TTL_MS;
+        return live ? kph : -1;
+    }
+
+    private static void remember(Object speedometer) {
+        try {
+            int speed = speed(speedometer);
+            mapsKph = speed < 0 ? -1 : kmh(speedometer) ? speed : Math.round(speed * 1.609344f);
+            mapsAt = android.os.SystemClock.uptimeMillis();
+        } catch (Throwable t) {
+            mapsKph = -1;
+        }
+    }
+
     /** From the navigation speedometer, each time its speed or speed limit changes. */
     public static void onSpeedometer(Object speedometer) {
+        if (speedometer != null) remember(speedometer);
         int mode = Shapes.SPEEDING_CHIME;
         if (mode == OFF || speedometer == null) {
             over = false;
